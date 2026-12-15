@@ -9,4 +9,35 @@ function syncPlayers(){const add=document.querySelector('#add-player'),remove=do
 async function submit(e){e.preventDefault();if(visible!==counts[game])return;const f=new FormData(e.target),b=e.target.querySelector('button.wide');if(!/^[0-9]{7,15}$/.test(f.get('phone')||'')){await err(new Error('Sila masukkan nombor telefon yang sah (7 hingga 15 angka).'));return;}b.disabled=true;try{const players=Array.from({length:counts[game]},(_,i)=>({name:f.get('name'+i).trim(),body:f.get('body'+i).trim(),rank:f.get('rank'+i).trim(),unit:f.get('unit'+i).trim(),gid:f.get('gid'+i).trim()}));const {data,error}=await db.rpc('es_register',{p_game:game,p_team:f.get('team')||'',p_phone:f.get('phone'),p_players:players});if(error)throw error;visible=1;render();await modal('PENDAFTARAN BERJAYA',`${f.get('team')||players[0].name} — ${games[game]}\nMENUNGGU KELULUSAN URUSETIA\nSila simpan kod untuk semakan status.`,{code:data,success:true});document.querySelector('#result').textContent='Kod pendaftaran: '+data+' | MENUNGGU KELULUSAN';}catch(e){err(e)}finally{syncPlayers()}}
 try{s=await settings();render()}catch(e){app.textContent='Sistem belum dikonfigurasi: '+e.message}
 
-function showStatus(d){const el=document.querySelector('#result');if(!d){el.textContent='Kod tidak dijumpai';return;}const approved=d.status==='DISAHKAN';el.innerHTML=`<article class="status-card ${approved?'approved':''}"><div class="status-symbol">${approved?'✓':d.status==='DITOLAK'?'×':'…'}</div><h2>${approved?'PENYERTAAN DISAHKAN':d.status==='DITOLAK'?'PENYERTAAN DITOLAK':'MENUNGGU KELULUSAN URUSETIA'}</h2><h3>${esc(d.name)}</h3><p>${esc(games[d.game])}</p><p>${approved?'Tahniah! Penyertaan anda telah diluluskan oleh urusetia.':d.status==='DITOLAK'?'Sila hubungi urusetia untuk maklumat lanjut.':'Permohonan anda sedang menunggu semakan.'}</p><hr><p>TARIKH: ${esc(s.event_date)}</p><p>MASA: ${esc(s.event_time)}</p><p>TEMPAT: ${esc(s.venue)}</p>${approved?'<button id="print-confirm" class="wide no-print">CETAK PENGESAHAN PENYERTAAN</button>':''}</article>`;const b=document.querySelector('#print-confirm');if(b)b.onclick=()=>{document.body.classList.add('print-confirmation');window.print();document.body.classList.remove('print-confirmation');};}
+function showStatus(d){const el=document.querySelector('#result');if(!d){el.textContent='Kod tidak dijumpai';return;}const approved=d.status==='DISAHKAN';el.innerHTML=`<article class="status-card ${approved?'approved':''}"><div class="status-symbol">${approved?'✓':d.status==='DITOLAK'?'×':'…'}</div><h2>${approved?'PENYERTAAN DISAHKAN':d.status==='DITOLAK'?'PENYERTAAN DITOLAK':'MENUNGGU KELULUSAN URUSETIA'}</h2><h3>${esc(d.name)}</h3><p>${esc(games[d.game])}</p><p>${approved?'Tahniah! Penyertaan anda telah diluluskan oleh urusetia.</p><p>Sila buat pembayaran yuran pendaftaran secara online kepada penganjur.':d.status==='DITOLAK'?'Sila hubungi urusetia untuk maklumat lanjut.':'Permohonan anda sedang menunggu semakan.'}</p><hr><p>TARIKH: ${esc(s.event_date)}</p><p>MASA: ${esc(s.event_time)}</p><p>TEMPAT: ${esc(s.venue)}</p>${approved?'<button id="payment-info" class="wide no-print">PEMBAYARAN YURAN PENDAFTARAN</button>':''}</article>`;const b=document.querySelector('#payment-info');if(b)b.onclick=()=>showPayment(d);}
+
+// V5.2 PAYMENT UPDATE
+const paymentAccount = '-';
+const paymentFees = {FC:20, FC_DUO:40, PUBG:100, ML:120, EF:20};
+function showPayment(d){
+  if(d.status!=='DISAHKAN') return;
+  const fee=paymentFees[d.game];
+  const ready=paymentAccount.trim()!=='' && paymentAccount.trim()!=='-';
+  const dialog=document.createElement('dialog');
+  dialog.className='notice payment-notice';
+  dialog.setAttribute('aria-labelledby','payment-title');
+  dialog.innerHTML=`<h2 id="payment-title">MAKLUMAT PEMBAYARAN</h2>
+    <p>${esc(games[d.game])}</p>
+    <div class="codebox"><small>YURAN PENDAFTARAN</small><strong>${fee===undefined?'Belum ditetapkan':'RM'+fee}</strong></div>
+    <div class="payment-details"><small>NAMA BANK</small><strong>MALAYAN BANKING BERHAD</strong><small>NAMA PEMEGANG AKAUN</small><strong>KELAB POLIS IPD KLIA</strong></div>
+    <div class="codebox"><small>NO. AKAUN BANK</small><strong>${esc(paymentAccount)}</strong></div>
+    <button type="button" class="wide secondary" data-copy-account ${ready?'':'disabled'}>SALIN NO. AKAUN</button>
+    <p data-payment-feedback aria-live="polite">${ready?'':'Nombor akaun belum ditetapkan. Sila tunggu makluman penganjur sebelum membuat pembayaran.'}</p>
+    <hr><p><strong>NOTA:</strong> Sila hantarkan bukti pembayaran pada no. 019-3151615.</p>
+    <a class="payment-whatsapp" href="https://wa.me/60193151615" target="_blank" rel="noopener noreferrer">HANTAR BUKTI PEMBAYARAN</a>
+    <button type="button" class="wide" data-close-payment>TUTUP</button>`;
+  document.body.append(dialog);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  dialog.querySelector('[data-close-payment]').onclick=()=>dialog.close();
+  dialog.querySelector('[data-copy-account]').onclick=async()=>{
+    if(!ready)return;
+    try{await navigator.clipboard.writeText(paymentAccount);dialog.querySelector('[data-payment-feedback]').textContent='No. akaun disalin.';}
+    catch{dialog.querySelector('[data-payment-feedback]').textContent='Sila salin no. akaun secara manual.';}
+  };
+  dialog.showModal();
+}
