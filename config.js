@@ -1,2 +1,2 @@
-export const URL='https://PROJECT.supabase.co';
-export const KEY='MASUKKAN_PUBLISHABLE_ATAU_ANON_KEY';
+export const URL='https://xqklawffsyprftcjvdro.supabase.co';
+export const KEY='sb_publishable_WBDbQedxh6DHk9sA29uxmA_-7qns8O_';
